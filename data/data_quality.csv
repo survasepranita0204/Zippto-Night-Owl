@@ -1,0 +1,10 @@
+issue,count,definition
+Raw rows,340249,All source rows
+Unique order IDs,336547,After removing duplicate IDs
+Duplicate rows,3702,Raw rows removed
+UTC rows,102224,Raw timestamps converted to IST
+Unique test IDs,900,After deduplication
+Delivered test IDs,870,Excluded from delivered orders
+Clean delivered orders,316981,All 16 weeks
+Refund rows,10005,Unique negative refund rows
+Cancelled rows,8691,Unique cancelled rows

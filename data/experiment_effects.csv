@@ -1,0 +1,5 @@
+metric,difference,ci,p_value,display
+Night orders per assigned user,+0.0966,0.0670 to 0.1262,<0.001,+0.0966  |  0.0670 to 0.1262  |  <0.001
+Night conversion,+0.353 pp,-0.431 to 1.137 pp,0.377,+0.353 pp  |  -0.431 to 1.137 pp  |  0.377
+Night AOV,+INR 0.99,-INR 4.33 to 6.39,0.710,+INR 0.99  |  -INR 4.33 to 6.39  |  0.710
+Variable night margin per user,-INR 12.48,-INR 14.16 to -10.80,<0.001,-INR 12.48  |  -INR 14.16 to -10.80  |  <0.001
