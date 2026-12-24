@@ -18,6 +18,12 @@ An analysis of late-night grocery delivery economics and the free-delivery exper
 
 ## Dashboard
 
+[Open the live dashboard](https://zippto-night-owl-umkj6smfjnbmauemsikn5s.streamlit.app/)
+
+### Dashboard preview
+
+![Zippto Night Owl executive overview](docs/screenshots/overview.png)
+
 Run locally from the repository root with
 
 ```text
@@ -29,7 +35,7 @@ For Streamlit Community Cloud, select this repository and branch `main`, and set
 
 ## Reproduce the analysis
 
-Download the [original v1.1 dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797833337810-zippto_night_owl_v1.1.zip). The notebook reads the original ZIP from Downloads when exactly one matching file is present. Otherwise, set the environment variable `ZIPTTO_DATASET_ZIP` to its full path. Install pandas, NumPy, SciPy and Jupyter in the notebook environment, then run all cells. The notebook writes CSV exports to its working directory.
+Download the [original v1.1 dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797833337810-zippto_night_owl_v1.1.zip). The notebook reads the original ZIP from Downloads when exactly one matching file is present. Otherwise, set the environment variable `ZIPTTO_DATASET_ZIP` to its full path. Install pandas, NumPy, SciPy and Jupyter in the notebook environment, then run all cells. The notebook exports aggregated summaries to its working directory.
 
 The SQL files target MySQL 8.0. Run the raw setup first, import the original orders and experiment assignment CSVs as described there, then run the analysis SQL.
 
