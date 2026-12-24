@@ -360,8 +360,6 @@ if "pg" not in st.session_state:
     st.session_state.pg = "Overview"
 if "drill_city_click" not in st.session_state:
     st.session_state.drill_city_click = None
-if "_drill_city_active" not in st.session_state:
-    st.session_state._drill_city_active = None
 
 page = st.session_state.pg
 
@@ -602,18 +600,10 @@ if page == "Overview":
             panel("Net GMV by city", "After refunds · INR millions · click a bar to drill down")
             a = agg(d, ["city"]).sort_values("net_gmv")
             a["gmv_m"] = (a.net_gmv / 1e6).round(1)
-
-            # Read the CURRENT selected city directly from drill_city_sel.
-            # on_change already updated it before this line runs (dropdown case).
-            # Bar-click case: st.rerun() ensures the next render has the new value.
-            _sel_city   = st.session_state.get("drill_city_sel") or ""
-            _bar_colors = [GOLD if c == _sel_city else TEAL for c in a["city"]]
-
             fig_gmv = px.bar(a, x="gmv_m", y="city", orientation="h",
                              text="gmv_m",
                              custom_data=["city"],
                              color_discrete_sequence=[TEAL])
-            fig_gmv.update_traces(marker_color=_bar_colors)
             fig_gmv = fig_base(fig_gmv)
             fig_gmv.update_layout(clickmode="event+select")
             gmv_sel = st.plotly_chart(
@@ -622,17 +612,13 @@ if page == "Overview":
                 on_select="rerun",
                 selection_mode="points",
                 key="gmv_city_chart")
-
             _pts = (gmv_sel.selection.get("points") or []) if gmv_sel else []
             if _pts:
                 _cd      = _pts[0].get("customdata")
                 _clicked = _cd[0] if _cd else _pts[0].get("y")
-                if _clicked and _clicked in d.city.values and _clicked != _sel_city:
-                    # Write the new city into the widget key and rerun so
-                    # the chart rebuilds with the correct highlight immediately.
-                    st.session_state["drill_city_sel"]  = _clicked
-                    st.session_state.drill_city_click   = _clicked
-                    st.rerun()
+                if _clicked and _clicked in d.city.values:
+                    st.session_state.drill_city_click    = _clicked
+                    st.session_state["drill_city_sel"]   = _clicked
 
     col3, col4 = st.columns([1.42, 1], gap="small")
     with col3:
@@ -649,16 +635,13 @@ if page == "Overview":
                 panel("City → store drill-down", "Orders, GMV and margin by store")
             city_list = sorted(d.city.unique().tolist())
             if city_list:
-                def _on_city_change():
-                    # on_change fires before next render — drill_city_sel
-                    # already has the new value when the chart builds above.
-                    st.session_state.drill_city_click = None
                 with fcol:
                     drill_city = st.selectbox(
                         "City", city_list,
                         key="drill_city_sel",
-                        on_change=_on_city_change,
                         label_visibility="collapsed")
+                if drill_city != st.session_state.get("drill_city_click"):
+                    st.session_state.drill_city_click = None
                 sub = agg(d[d.city == drill_city], ["store_id"]).sort_values("orders", ascending=False)
                 if sub.empty:
                     st.info("No orders for the selected filters.")
