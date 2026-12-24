@@ -7,7 +7,7 @@ import streamlit as st
 
 ROOT = Path(__file__).parent
 st.set_page_config(page_title="Zippto · Night Owl", page_icon="🌙",
-                   layout="wide", initial_sidebar_state="expanded")
+                   layout="wide", initial_sidebar_state="auto")
 
 NAVY = "#14283F"
 TEAL = "#007F86"
@@ -21,7 +21,7 @@ st.markdown("""
 <style>
 /* ═══ RESET & CHROME ══════════════════════════════════════════ */
 *{box-sizing:border-box;margin:0;padding:0}
-[data-testid="stHeader"],[data-testid="stToolbar"],
+[data-testid="stToolbar"],
 #MainMenu,footer{display:none!important}
 [data-testid="stApp"]{background:#F2F6F8!important}
 [data-testid="stAppViewContainer"]{background:#F2F6F8!important}
@@ -42,14 +42,14 @@ section[data-testid="stSidebar"]{
 }
 [data-testid="stSidebarContent"]{
   padding:0!important;
-  overflow:hidden!important;
+  overflow:auto!important;
   height:100vh!important;
 }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:0!important;padding:0!important}
 [data-testid="stSidebarContent"]>div>div{
   padding:0 12px 8px!important;
   gap:0!important;
-  overflow:hidden!important;
+  overflow:auto!important;
   display:flex!important;
   flex-direction:column!important;
   height:100%!important;
@@ -63,14 +63,6 @@ section[data-testid="stSidebar"]{
   padding-top:0!important;
   margin-top:0!important;
 }
-/* The sticky top bar streamlit adds inside sidebar */
-[data-testid="stSidebarHeader"]{
-  display:none!important;
-  height:0!important;
-  min-height:0!important;
-  padding:0!important;
-}
-
 /* ── BRAND ── */
 .brand{
   display:flex;align-items:center;gap:12px;
@@ -293,6 +285,7 @@ section[data-testid="stSidebar"]{
   margin-bottom:0!important;
 }
 
+[data-testid="stHeader"]{background:transparent!important}
 /* ═══ MOBILE ══════════════════════════════════════════════════ */
 @media (max-width:480px){
   .krow{flex-wrap:wrap}
@@ -301,7 +294,7 @@ section[data-testid="stSidebar"]{
   .hero img{height:40px!important}
   [data-testid="stMainBlockContainer"]{padding:4px 8px 4px!important}
   [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
-  section[data-testid="stSidebar"]{min-width:0!important;max-width:220px!important}
+  /* Let Streamlit manage the native sidebar toggle. */
 }
 @media (max-width:420px){
   .krow{flex-wrap:wrap}
@@ -785,8 +778,8 @@ elif page == "Experiment":
     st.markdown(
         '<div class="ins" style="margin-top:8px">📋 <b>Randomization check</b> — '
         'Control: 20,902 users · Free delivery: 21,098 users. '
-        'Groups balanced on city mix and pre-experiment night order rate. '
-        'Full check available in analysis notebook.</div>',
+        'Group size p=0.339, city mix p=0.492. '
+        'Pre-launch delivered orders per assigned user: control 3.41, free delivery 3.41 (p=0.83).</div>',
         unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -926,16 +919,17 @@ elif page == "Bonus Analysis":
                 city_night,
                 x="sim_mpo", y="city", orientation="h",
                 text="label",
-                color="sim_mpo",
-                color_continuous_scale=[[0, RED], [0.5, GOLD], [1, TEAL]],
-                range_color=[min(_cmin, 0), max(_cmax, 0)],
+                color=city_night["sim_mpo"].apply(
+                    lambda v: "Positive" if v >= 0 else "Negative"),
+                color_discrete_map={"Negative": RED, "Positive": TEAL},
+                category_orders={"color": ["Negative", "Positive"]},
             )
             fig_city.update_traces(
                 textposition="inside",
                 insidetextanchor="end",
                 textfont=dict(size=11, color="white"),
             )
-            fig_city.update_coloraxes(showscale=False)
+            fig_city.update_layout(showlegend=False)
             fig_city.add_vline(x=0, line_dash="dot", line_color="#6A8898",
                                annotation_text="Break-even",
                                annotation_font_size=9,
@@ -969,7 +963,3 @@ elif page == "Bonus Analysis":
         f'💡 <b>Recommendation</b> — {rec}</div>',
         unsafe_allow_html=True)
 
-# ─────────────────────────────────────────────────────────────────────────────
-#  FOOTER
-# ─────────────────────────────────────────────────────────────────────────────
-# footer removed
