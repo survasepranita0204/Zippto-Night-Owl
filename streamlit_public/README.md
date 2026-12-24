@@ -1,5 +1,7 @@
 # Zippto Night Owl Dashboard
 
+[Open the live dashboard](https://zippto-night-owl-umkj6smfjnbmauemsikn5s.streamlit.app/)
+
 Six interactive pages covering executive overview, unit economics, service and retention, experiment analysis, data quality and a bonus analysis simulator. The design uses navy, teal, amber and red. Sidebar filters (city, hour band, week, experiment group) apply to the first three pages. The experiment covers the 8-week launch window; data quality covers all 16 weeks. The Bonus Analysis page always reads the full night-order dataset regardless of sidebar filters.
 
 ## Pages
@@ -30,7 +32,6 @@ python -m streamlit run app.py
 4. Click **Deploy**. Streamlit Community Cloud installs dependencies from `requirements.txt` automatically.
 5. Once deployed, copy the public URL and verify all six pages load correctly before sharing.
 
-> The app has not been deployed automatically by this package. Deploy manually following the steps above.
 
 ## Data and definitions
 
