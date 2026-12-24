@@ -42,14 +42,14 @@ section[data-testid="stSidebar"]{
 }
 [data-testid="stSidebarContent"]{
   padding:0!important;
-  overflow:auto!important;
+  overflow:hidden!important;
   height:100vh!important;
 }
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:0!important;padding:0!important}
 [data-testid="stSidebarContent"]>div>div{
   padding:0 12px 8px!important;
   gap:0!important;
-  overflow:auto!important;
+  overflow:hidden!important;
   display:flex!important;
   flex-direction:column!important;
   height:100%!important;
@@ -62,6 +62,14 @@ section[data-testid="stSidebar"]{
 [data-testid="stSidebarContent"] [data-testid="stVerticalBlock"]:first-child{
   padding-top:0!important;
   margin-top:0!important;
+}
+/* Hide Streamlit's native sidebar header bar that adds blank space at top */
+[data-testid="stSidebarHeader"]{
+  display:none!important;
+  height:0!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:0!important;
 }
 /* ── BRAND ── */
 .brand{
@@ -294,7 +302,12 @@ section[data-testid="stSidebar"]{
   .hero img{height:40px!important}
   [data-testid="stMainBlockContainer"]{padding:4px 8px 4px!important}
   [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
-  /* Let Streamlit manage the native sidebar toggle. */
+  /* Sidebar: overlay on mobile */
+  section[data-testid="stSidebar"]{
+    min-width:0!important;max-width:85vw!important;
+    position:fixed!important;z-index:999!important;
+    height:100vh!important;top:0!important;left:0!important;
+  }
 }
 @media (max-width:420px){
   .krow{flex-wrap:wrap}
