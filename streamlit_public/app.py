@@ -358,6 +358,8 @@ SUBS = {
 
 if "pg" not in st.session_state:
     st.session_state.pg = "Overview"
+if "drill_city_click" not in st.session_state:
+    st.session_state.drill_city_click = None
 
 page = st.session_state.pg
 
@@ -378,9 +380,7 @@ with st.sidebar:
         '</div>',
         unsafe_allow_html=True)
 
-    # ── Nav — pure HTML links, page switch via query_params ────
-    # We use st.query_params for routing so clicking a link
-    # stays in the same tab (no new tabs) and no st.button overflow.
+    # ── Nav ────────────────────────────────────────────────────
     NAV_ICONS = {
         "Overview":            "📊",
         "Unit economics":      "📈",
@@ -391,12 +391,8 @@ with st.sidebar:
     }
     st.markdown('<span class="sb-sec">Workspace</span>', unsafe_allow_html=True)
 
-    # Build nav — st.button with session_state (no full page reload)
-    # CSS hides default button styling, our .sb-nav-btn class styles them
     for p in PAGES:
-        active = "active" if p == page else ""
-        icon   = NAV_ICONS[p]
-        # Render as styled HTML label inside button via markdown trick
+        icon      = NAV_ICONS[p]
         btn_label = f"{icon}  {p}"
         if st.button(btn_label, key=f"nav_{p}",
                      type="primary" if p == page else "secondary",
@@ -404,8 +400,6 @@ with st.sidebar:
             st.session_state.pg = p
             st.rerun()
 
-    # ── Hidden st.buttons for routing (intercepted by HTML links above) ──
-    # We still need actual Python routing. Use st.query_params to detect click.
     full_page = FULL[page]
 
     # ── Filters ────────────────────────────────────────────────
@@ -437,7 +431,6 @@ with st.sidebar:
         filters  = {"city":"All","hour_band":"All","week":"All","experiment_group":"All"}
         night_u  = 0
         repeat_u = 0
-
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -481,7 +474,6 @@ def agg(frame, keys):
     return a
 
 KEMOJI = {"orders":"📦","money":"💰","trend":"📈","clock":"⏱️","users":"👥","alert":"⚠️","check":"✅"}
-KCOLOR = {"orders":TEAL,"money":TEAL,"trend":TEAL,"clock":TEAL,"users":GOLD,"alert":RED,"check":TEAL}
 
 def _pick_icon(name, color):
     l = name.lower()
@@ -587,12 +579,28 @@ if page == "Overview":
                           color_discrete_map={"Day": TEAL, "Night": GOLD}))
     with col2:
         with st.container(border=True, key="chart_card_gmv_city"):
-            panel("Net GMV by city", "After refunds · INR millions")
+            panel("Net GMV by city", "After refunds · INR millions · click a bar to drill down")
             a = agg(d, ["city"]).sort_values("net_gmv")
             a["gmv_m"] = (a.net_gmv / 1e6).round(1)
-            chart(px.bar(a, x="gmv_m", y="city", orientation="h",
-                         text="gmv_m",
-                         color_discrete_sequence=[TEAL]))
+            fig_gmv = px.bar(a, x="gmv_m", y="city", orientation="h",
+                             text="gmv_m",
+                             custom_data=["city"],
+                             color_discrete_sequence=[TEAL])
+            fig_gmv = fig_base(fig_gmv)
+            fig_gmv.update_layout(clickmode="event+select")
+            gmv_sel = st.plotly_chart(
+                fig_gmv, use_container_width=True,
+                config={"displayModeBar": False},
+                on_select="rerun",
+                selection_mode="points",
+                key="gmv_city_chart")
+            _pts = (gmv_sel.selection.get("points") or []) if gmv_sel else []
+            if _pts:
+                _cd      = _pts[0].get("customdata")
+                _clicked = _cd[0] if _cd else _pts[0].get("y")
+                if _clicked and _clicked in d.city.values:
+                    st.session_state.drill_city_click    = _clicked
+                    st.session_state["drill_city_sel"]   = _clicked
 
     col3, col4 = st.columns([1.42, 1], gap="small")
     with col3:
@@ -607,12 +615,15 @@ if page == "Overview":
             hcol, fcol = st.columns([1.6, 1], gap="small")
             with hcol:
                 panel("City → store drill-down", "Orders, GMV and margin by store")
-            city_list  = sorted(d.city.unique().tolist())
+            city_list = sorted(d.city.unique().tolist())
             if city_list:
                 with fcol:
                     drill_city = st.selectbox(
-                        "City", city_list, key="drill_city_sel",
+                        "City", city_list,
+                        key="drill_city_sel",
                         label_visibility="collapsed")
+                if drill_city != st.session_state.get("drill_city_click"):
+                    st.session_state.drill_city_click = None
                 sub = agg(d[d.city == drill_city], ["store_id"]).sort_values("orders", ascending=False)
                 if sub.empty:
                     st.info("No orders for the selected filters.")
@@ -821,12 +832,7 @@ elif page == "Data quality":
             "handled separately.")
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  FOOTER
-# ─────────────────────────────────────────────────────────────────────────────
-# footer removed
-
-# ─────────────────────────────────────────────────────────────────────────────
-#  PAGE: BONUS ANALYSIS  — compact single-viewport layout
+#  PAGE: BONUS ANALYSIS
 # ─────────────────────────────────────────────────────────────────────────────
 elif page == "Bonus Analysis":
 
@@ -908,10 +914,6 @@ elif page == "Bonus Analysis":
 
             # Per-city calculation using each city's own orders and store costs
             city_night = agg(night_all, ["city"]).copy()
-            # formula:
-            #   sim_mpo = baseline_mpo
-            #             + extra_net_revenue_per_order
-            #             - (city_store_cost * cost_pct% / city_orders)
             city_night["sim_mpo"] = (
                 city_night["mpo"]
                 + extra_rev
@@ -919,8 +921,6 @@ elif page == "Bonus Analysis":
                    / city_night["orders"])
             )
             city_night = city_night.sort_values("sim_mpo")
-
-            # formatted labels  -₹10.65 or ₹38.23
             city_night["label"] = city_night["sim_mpo"].apply(
                 lambda v: f"-₹{abs(v):.2f}" if v < 0 else f"₹{v:.2f}"
             )
@@ -951,8 +951,8 @@ elif page == "Bonus Analysis":
                 showlegend=False,
                 margin=dict(l=8, r=16, t=10, b=30),
                 xaxis=dict(range=[
-                    min(_cmin * 1.18, -5),   # always show left of zero
-                    max(_cmax * 1.2,  5),    # always show right of zero
+                    min(_cmin * 1.18, -5),
+                    max(_cmax * 1.2,  5),
                 ]),
             )
             st.plotly_chart(fig_base(fig_city, h=240), use_container_width=True,
