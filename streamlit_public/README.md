@@ -1,6 +1,6 @@
 # Zippto Night Owl Dashboard
 
-Six interactive pages covering executive overview, unit economics, service and retention, experiment analysis, data quality and a bonus analysis simulator. The design uses navy, teal, amber and red. Sidebar filters (city, hour band, week, experiment group) apply to the first three pages. The experiment and data quality pages show their full 16-week analysis windows. The Bonus Analysis page always reads the full night-order dataset regardless of sidebar filters.
+Six interactive pages covering executive overview, unit economics, service and retention, experiment analysis, data quality and a bonus analysis simulator. The design uses navy, teal, amber and red. Sidebar filters (city, hour band, week, experiment group) apply to the first three pages. The experiment covers the 8-week launch window; data quality covers all 16 weeks. The Bonus Analysis page always reads the full night-order dataset regardless of sidebar filters.
 
 ## Pages
 
@@ -36,7 +36,7 @@ python -m streamlit run app.py
 
 The metrics file is aggregated by city, store, week, hour band and experiment group. It contains no customer IDs or personal keys. Repeat rates use a separate lookup of distinct customers for each filter combination. A day-only filter produces no night customers, so repeat rate is shown as unavailable.
 
-Margin uses 22% of GMV less discounts, plus delivery fees, less rider, packaging and allocated night store costs. Fixed costs are allocated before filtering. The experiment's variable margin excludes fixed store costs and includes all assigned users (including zero-order users). Experiment effects and data-quality counts cover the full 16-week window.
+Margin uses 22% of GMV less discounts, plus delivery fees, less rider, packaging and allocated night store costs. Fixed costs are allocated before filtering. The experiment's variable margin excludes fixed store costs and includes all assigned users (including zero-order users). Experiment effects cover the 8-week launch window; data-quality counts cover all 16 weeks.
 
 Night orders in the Bonus Analysis page are derived from the 8-week launch window night-order records in `zippto_public_metrics.csv` using `data[data.hour_band == "Night"].orders.sum()`.
 
