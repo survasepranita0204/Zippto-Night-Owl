@@ -547,6 +547,18 @@ def insight(msg):
         f'<div class="ins">💡 <b>Insight</b> — {msg}</div>',
         unsafe_allow_html=True)
 
+def _otp_hint(frame, filt):
+    """On-time KPI subtitle: show Night/Day split when no band filter is active."""
+    if filt.get("hour_band", "All") != "All":
+        return "Eligible orders"
+    n = frame[frame.hour_band == "Night"]
+    dy = frame[frame.hour_band == "Day"]
+    n_otp  = ratio(n.on_time.sum(),  n.eligible.sum())
+    d_otp  = ratio(dy.on_time.sum(), dy.eligible.sum())
+    if n_otp is None or d_otp is None:
+        return "Eligible orders"
+    return f"Night {n_otp:.2%} · Day {d_otp:.2%}"
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  PAGE: OVERVIEW
 # ─────────────────────────────────────────────────────────────────────────────
@@ -560,13 +572,19 @@ if page == "Overview":
 
     overview_repeat_label = "Within-week repeat" if filters.get("week", "All") != "All" else "Night repeat"
 
+    _all_filters = all(filters.get(k, "All") == "All" for k in ("city","hour_band","week","experiment_group"))
+    _launch_hint = "Since launch (28 Sep 2026)"
+
     kpis([
-        ("Orders",               f"{d.orders.sum():,}",                              "Delivered",       TEAL),
-        ("Net GMV",              f"₹{d.net_gmv.sum()/1e6:.2f}M",                    "After refunds",   TEAL),
+        ("Orders",               f"{d.orders.sum():,}",
+         _launch_hint if _all_filters else "Delivered",                              TEAL),
+        ("Net GMV",              f"₹{d.net_gmv.sum()/1e6:.2f}M",
+         _launch_hint if _all_filters else "After refunds",                          TEAL),
         ("AOV",                  money(ratio(d.gmv.sum(), d.orders.sum())),          "GMV / order",     TEAL),
         ("Night margin / order", money(nm),                                          "After costs",     RED),
         (overview_repeat_label,  pct(ratio(repeat_u, night_u)),                      "Night cohort",    GOLD),
-        ("On-time",              pct(ratio(d.on_time.sum(), d.eligible.sum())),      "Eligible orders", TEAL),
+        ("On-time",              pct(ratio(d.on_time.sum(), d.eligible.sum())),
+         _otp_hint(d, filters),                                                      TEAL),
     ])
 
     col1, col2 = st.columns([1.1, 1], gap="small")
@@ -652,10 +670,10 @@ elif page == "Unit economics":
     nm  = ratio(n.margin.sum(), n.orders.sum())
 
     kpis([
-        ("Night margin / order", money(nm),                                           "After costs",  RED),
-        ("Night orders",         f"{n.orders.sum():,}",                              "Delivered",    TEAL),
-        ("Night store cost",     money(n.store_cost.sum()),                          "Allocated",    TEAL),
-        ("Day margin / order",   money(ratio(day.margin.sum(), day.orders.sum())),   "Contribution", TEAL),
+        ("Night margin / order", money(nm),                                                     "After costs",  RED),
+        ("Night orders",         f"{n.orders.sum():,}",                                        "Delivered",    TEAL),
+        ("Night store cost",     f"₹{n.store_cost.sum()/100000:.2f} lakh",                     "Allocated",    TEAL),
+        ("Day margin / order",   money(ratio(day.margin.sum(), day.orders.sum())),              "Contribution", TEAL),
     ])
 
     col1, col2 = st.columns(2, gap="small")
@@ -683,10 +701,15 @@ elif page == "Unit economics":
             if len(n):
                 pv = agg(n, ["city","week"]).pivot(
                     index="city", columns="week", values="mpo")
+                _zmax = max(abs(pv.values.min()), abs(pv.values.max()))
+                _zlabels = [[
+                    (f"-₹{abs(v):.1f}" if v < 0 else f"₹{v:.1f}") if v == v else ""
+                    for v in row] for row in pv.values]
                 chart(go.Figure(go.Heatmap(
                     z=pv.values, x=pv.columns, y=pv.index,
                     colorscale="RdYlGn",
-                    text=pv.values, texttemplate="₹%{text:.1f}",
+                    zmid=0, zmin=-_zmax, zmax=_zmax,
+                    text=_zlabels, texttemplate="%{text}",
                     colorbar=dict(thickness=8, tickfont_size=9))),
                     h=170)
             else:
@@ -715,7 +738,8 @@ elif page == "Service & retention":
 
     repeat_kpi_label = "Within-week repeat" if filters.get("week","All") != "All" else "Night repeat"
     kpis([
-        ("On-time",           pct(ratio(d.on_time.sum(), d.eligible.sum())), "Eligible orders", TEAL),
+        ("On-time",           pct(ratio(d.on_time.sum(), d.eligible.sum())),
+         _otp_hint(d, filters),                                               TEAL),
         (repeat_kpi_label,    pct(ratio(repeat_u, night_u)),                 "Night cohort",    GOLD),
         ("Night customers",   f"{night_u:,}",                               "Distinct",        TEAL),
         ("Repeat customers",  f"{repeat_u:,}",                              "2+ night orders", TEAL),
@@ -742,8 +766,9 @@ elif page == "Service & retention":
                 st.info("No night customers for this selection.")
 
     with st.container(border=True, key="chart_card_repeat_trend"):
-        repeat_label = "Within-week repeat" if filters.get("week","All") != "All" else "Weekly repeat trend"
-        panel(repeat_label, "2+ night orders in the same week")
+        panel("Within-week night repeat (%)",
+              "Orders per week: % of that week's night customers who ordered 2+ times in the same week · "
+              "distinct from the 85.72% cumulative launch-window repeat shown in the KPI above")
         wk = repeats[
             (repeats.city_filter  == str(filters["city"])) &
             (repeats.band_filter  == str(filters["hour_band"])) &
@@ -765,17 +790,18 @@ elif page == "Service & retention":
 # ─────────────────────────────────────────────────────────────────────────────
 elif page == "Experiment":
     kpis([
-        ("Night frequency lift",  "+14.85%",   "Per assigned user",  TEAL),
-        ("Variable margin / user","−₹12.48",   "Free minus control", RED),
-        ("Night conversion",      "+0.353 pp", "p = 0.377",          GOLD),
-        ("Night AOV change",      "+₹0.99",    "p = 0.710",          TEAL),
+        ("Night frequency lift",  "+14.85%",   "Control 0.6501 · Free 0.7467 orders/user", TEAL),
+        ("Variable margin / user","−₹12.48",   "Free minus control",                        RED),
+        ("Night conversion",      "+0.353 pp", "p = 0.377",                                 GOLD),
+        ("Night AOV change",      "+₹0.99",    "p = 0.710",                                 TEAL),
     ])
 
     col1, col2 = st.columns([1.3, 1], gap="small")
     with col1:
         with st.container(border=True, key="chart_card_weekly_frequency"):
             panel("Weekly night frequency",
-                  "Orders per assigned user · incl. zero orders")
+                  "Orders per assigned user (incl. zero-order users) · "
+                  "Control 0.6501 · Free delivery 0.7467 · Lift +14.85%")
             a = data[(data.hour_band == "Night") &
                      data.experiment_group.isin(["control","free_delivery"])]
             a = a.groupby(["week","experiment_group"], as_index=False).orders.sum()
@@ -797,8 +823,9 @@ elif page == "Experiment":
                 f'<div style="min-height:280px;overflow-y:auto">{html}</div>',
                 unsafe_allow_html=True)
 
-    insight("Night frequency rose, but variable margin per assigned user fell and the "
-            "early lift faded. Consider targeted offers. Fixed store costs excluded.")
+    insight("Night frequency rose from 0.6501 to 0.7467 orders/assigned user (+14.85%), but "
+            "variable margin per assigned user fell −₹12.48 and the early lift faded. "
+            "Consider targeted offers. Fixed store costs excluded.")
     st.markdown(
         '<div class="ins" style="margin-top:8px">📋 <b>Randomization check</b> — '
         'Control: 20,902 users · Free delivery: 21,098 users. '
@@ -818,10 +845,25 @@ elif page == "Data quality":
     ])
     with st.container(border=True, key="chart_card_cleaning_audit"):
         panel("Cleaning audit", "Counts and treatments · original v1.1")
-        tbl(quality.rename(columns={
+        # Assign Q-labels by issue name, not by row position
+        Q_MAP = {
+            "Clean delivered orders": "Q1",
+            "Duplicate rows":         "Q10",
+            "UTC rows":               "Q11",
+        }
+        audit_df = quality.rename(columns={
                 "issue":      "Issue",
                 "count":      "Count",
-                "definition": "Treatment"}))
+                "definition": "Treatment"}).copy()
+        audit_df.insert(0, "Ref", audit_df["Issue"].map(Q_MAP).fillna(""))
+        tbl(audit_df)
+    st.markdown(
+        '<div class="ins" style="margin-top:8px">🔢 <b>Reconciliation</b> — '
+        '336,547 unique IDs − 8,691 cancelled − 870 delivered test orders − 10,005 refund records '
+        '= <b>316,981 clean delivered orders</b>. '
+        'Refund records are <em>separate negative rows</em> in the source data; '
+        'they do not remove the original delivered order from the count.</div>',
+        unsafe_allow_html=True)
     st.markdown(
         '<div class="ins" style="margin-top:8px">🏙️ <b>City normalisation</b> — '
         'Raw data contained spelling variants (e.g. "Bengaluru" / "Bangalore"). '
@@ -851,7 +893,7 @@ elif page == "Bonus Analysis":
             panel("Extra net revenue / night order",
                   "₹0 – ₹100 · delivery fee or upsell")
             extra_rev = st.slider(
-                "extra_rev", min_value=0, max_value=100, value=0, step=1,
+                "extra_rev", min_value=0, max_value=100, value=25, step=1,
                 key="slider_extra_rev", label_visibility="collapsed",
                 format="₹%d")
     with col_s2:
