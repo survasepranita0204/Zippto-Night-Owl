@@ -9,6 +9,15 @@ ROOT = Path(__file__).parent
 st.set_page_config(page_title="Zippto · Night Owl", page_icon="🌙",
                    layout="wide", initial_sidebar_state="auto")
 
+if "mobile_sidebar_open" not in st.session_state:
+    st.session_state.mobile_sidebar_open = False
+
+def toggle_mobile_sidebar():
+    st.session_state.mobile_sidebar_open = not st.session_state.mobile_sidebar_open
+
+def close_mobile_sidebar():
+    st.session_state.mobile_sidebar_open = False
+
 NAVY = "#14283F"
 TEAL = "#007F86"
 GOLD = "#D4A843"
@@ -296,17 +305,56 @@ section[data-testid="stSidebar"]{
 [data-testid="stHeader"]{background:transparent!important}
 /* ═══ MOBILE ══════════════════════════════════════════════════ */
 @media (max-width:480px){
+  [data-testid="stHeader"]{pointer-events:none!important}
   .krow{flex-wrap:wrap}
   .kc{flex:1 1 calc(50% - 5px);min-width:140px}
   .hero h1{font-size:16px!important}
   .hero img{height:40px!important}
   [data-testid="stMainBlockContainer"]{padding:4px 8px 4px!important}
   [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
-  /* Sidebar: overlay on mobile */
+  .st-key-mobile_sidebar_toggle,
+  .st-key-mobile_sidebar_close{display:block!important}
+  .st-key-mobile_sidebar_toggle button,
+  .st-key-mobile_sidebar_close button{
+    min-height:40px!important;
+    touch-action:manipulation!important;
+  }
+  /* Use app-owned controls because Streamlit hides its sidebar toggle on mobile. */
   section[data-testid="stSidebar"]{
-    min-width:0!important;max-width:85vw!important;
+    display:block!important;
+    width:85vw!important;min-width:85vw!important;max-width:85vw!important;
     position:fixed!important;z-index:999!important;
-    height:100vh!important;top:0!important;left:0!important;
+    height:100vh!important;height:100dvh!important;top:0!important;left:0!important;
+    transform:translateX(-100%)!important;
+    visibility:hidden!important;
+    transition:transform .2s ease,visibility .2s ease!important;
+  }
+  [data-testid="stSidebarHeader"]{
+    display:none!important;
+  }
+  .st-key-mobile_sidebar_toggle{margin-bottom:8px!important}
+  .st-key-mobile_sidebar_close{margin:8px 0!important}
+}
+@media (min-width:481px){
+  .st-key-mobile_sidebar_toggle,
+  .st-key-mobile_sidebar_close{display:none!important}
+}
+@media (max-width:480px){
+  [data-testid="stSidebarContent"]{
+    height:100vh!important;
+    height:100dvh!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  [data-testid="stSidebarContent"]>div>div{
+    height:auto!important;
+    min-height:100%!important;
+    overflow:visible!important;
+  }
+  [data-testid="stSidebar"] [data-testid="stButton"] button{
+    pointer-events:auto!important;
+    touch-action:manipulation!important;
   }
 }
 @media (max-width:420px){
@@ -325,6 +373,19 @@ section[data-testid="stSidebar"]{
 }
 </style>
 """, unsafe_allow_html=True)
+
+if st.session_state.mobile_sidebar_open:
+    st.markdown("""
+    <style>
+    @media (max-width:480px){
+      section[data-testid="stSidebar"]{
+        display:block!important;
+        transform:translateX(0)!important;
+        visibility:visible!important;
+      }
+    }
+    </style>
+    """, unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  DATA LOAD
@@ -369,6 +430,9 @@ page = st.session_state.pg
 art = base64.b64encode((ROOT/"assets/night_delivery.png").read_bytes()).decode()
 
 with st.sidebar:
+    st.button("Close menu", key="mobile_sidebar_close",
+              use_container_width=True, on_click=close_mobile_sidebar)
+
     # ── Brand ──────────────────────────────────────────────────
     st.markdown(
         '<div class="brand">'
@@ -398,6 +462,7 @@ with st.sidebar:
                      type="primary" if p == page else "secondary",
                      use_container_width=True):
             st.session_state.pg = p
+            st.session_state.mobile_sidebar_open = False
             st.rerun()
 
     full_page = FULL[page]
@@ -431,6 +496,13 @@ with st.sidebar:
         filters  = {"city":"All","hour_band":"All","week":"All","experiment_group":"All"}
         night_u  = 0
         repeat_u = 0
+
+st.button(
+    "Close menu" if st.session_state.mobile_sidebar_open else "☰ Menu",
+    key="mobile_sidebar_toggle",
+    type="secondary",
+    on_click=toggle_mobile_sidebar,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
